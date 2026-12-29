@@ -1,9 +1,9 @@
-# Core libraries used by Employee_Data_Analysis.ipynb
+# Runtime and notebook dependencies for Employee_Data_Analysis
+# Install with: python -m pip install -r requirements.txt
+
 pandas>=2.2,<4.0
 numpy>=1.26,<3.0
 matplotlib>=3.8,<4.0
 seaborn>=0.13,<0.14
-
-# Notebook environment
 jupyter>=1.0,<2.0
 ipykernel>=6.29,<8.0

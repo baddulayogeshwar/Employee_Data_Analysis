@@ -1,0 +1,80 @@
+name: Validate Employee Data Analysis
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  execute-notebook:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+          python -m pip install nbconvert
+
+      - name: Execute notebook from a clean kernel
+        run: |
+          jupyter nbconvert --to notebook --execute Employee_Data_Analysis.ipynb --output executed_notebook.ipynb --ExecutePreprocessor.timeout=300
+
+      - name: Verify exported data and visualizations
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import pandas as pd
+
+          root = Path.cwd()
+          raw = pd.read_csv(root / "Employee.csv")
+          clean = pd.read_csv(root / "cleaned_employee_data.csv")
+
+          assert raw.shape == (4653, 9), f"Unexpected source shape: {raw.shape}"
+          assert raw.isna().sum().sum() == 0, "Source contains unexpected missing values"
+          assert raw.duplicated().sum() == 1889, "Unexpected source duplicate count"
+          assert clean.shape == (2764, 9), f"Unexpected cleaned shape: {clean.shape}"
+          assert clean.isna().sum().sum() == 0, "Cleaned data contains missing values"
+          assert clean.duplicated().sum() == 0, "Cleaned data still contains duplicates"
+          assert list(clean.columns) == list(raw.columns), "Column order/schema changed"
+
+          expected_charts = [
+              "age_distribution.png",
+              "city_distribution.png",
+              "joining_year.png",
+              "leave_status.png",
+              "gender_distribution.png",
+              "experience_distribution.png",
+              "correlation_heatmap.png",
+          ]
+          for chart in expected_charts:
+              chart_path = root / "visualizations" / chart
+              assert chart_path.is_file() and chart_path.stat().st_size > 0, (
+                  f"Missing or empty chart: {chart_path}"
+              )
+
+          for output in ["data_quality_summary.csv", "outlier_summary.csv"]:
+              output_path = root / output
+              assert output_path.is_file() and output_path.stat().st_size > 0, (
+                  f"Missing or empty output: {output_path}"
+              )
+
+          print("PASS: notebook executed and all dataset/output checks passed.")
+          print(f"Source rows: {len(raw)} | Cleaned rows: {len(clean)}")
+          print(f"Duplicates removed: {raw.duplicated().sum()}")
+          print(f"Charts verified: {len(expected_charts)}")
+          PY
